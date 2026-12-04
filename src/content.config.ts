@@ -16,6 +16,8 @@ const reviews = defineCollection({
       year: z.number().int().optional(),
       genre: z.array(z.string()),
       score: z.number().min(0).max(10).optional(),
+      song: z.string().optional(),
+      spotify: z.string().optional(),
       cover: image().optional(),
       reviewed: z.coerce.date(),
       draft: z.boolean().default(false),

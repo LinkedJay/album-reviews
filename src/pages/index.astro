@@ -1,105 +1,285 @@
 ---
-import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
-import { getPublished } from '../lib';
+import Score from '../components/Score.astro';
+import Cover from '../components/Cover.astro';
+import Crate from '../components/Crate.astro';
+import { SITE } from '../site.config';
+import {
+  getByReviewed, getAccentOrPlaceholder, scoreColor, scoreBand, isFoil, getCoverUrl,
+  placeholderGradient, initials, BAND_RANGE, FOIL_FLAT,
+} from '../lib';
 
-const reviews = (await getPublished()).sort((a, b) => b.data.score! - a.data.score!);
-const genres = [...new Set(reviews.flatMap((r) => r.data.genre))].sort((a, b) => a.localeCompare(b));
+const newest = await getByReviewed();
+const items = await Promise.all(
+  newest.map(async (r) => ({
+    r,
+    accent: await getAccentOrPlaceholder(r),
+    band: scoreBand(r.data.score!),
+    color: scoreColor(r.data.score!),
+    foil: isFoil(r.data.score!),
+    thumb: await getCoverUrl(r, 120),
+    cover: await getCoverUrl(r, 480),
+  })),
+);
+// Grid order: best first (stable, so ties stay newest-first).
+const bySc = [...items].sort((a, b) => b.r.data.score! - a.r.data.score!);
+const latest = items.slice(0, 5);
+
+const SEGS = 24;
+const maxN = Math.max(1, ...Array.from({ length: 10 }, (_, k) => items.filter((i) => i.band === k + 1).length));
+const bands = Array.from({ length: 10 }, (_, k) => {
+  const band = k + 1;
+  const list = items.filter((i) => i.band === band);
+  return { band, list, color: scoreColor(band), foil: band === 10 };
+});
+
+const genreCount = new Map<string, number>();
+for (const { r } of items) for (const g of r.data.genre) genreCount.set(g, (genreCount.get(g) ?? 0) + 1);
+const genres = [...genreCount.keys()].sort((a, b) => a.localeCompare(b));
+const topGenre = [...genreCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? 'None yet';
+const avg = items.length ? items.reduce((s, i) => s + i.r.data.score!, 0) / items.length : 0;
+
+const crateData = bySc.map(({ r, accent, band, color, foil, cover }) => ({
+  id: r.id, a: r.data.album, r: r.data.artist, s: r.data.score, c: foil ? FOIL_FLAT : color, f: foil ? 1 : 0,
+  x: accent, y: r.data.year ?? 0, g: r.data.genre, u: cover ?? '',
+  p: cover ? '' : placeholderGradient(r.data.album, r.data.artist), n: initials(r.data.album, r.data.artist), b: band,
+}));
+const crateJson = JSON.stringify(crateData).replace(/</g, '\\u003c');
 ---
 <Base>
-  <div class="controls">
-    <input type="search" id="q" placeholder="Search artist or album" aria-label="Search" />
-    <select id="sort" aria-label="Sort">
-      <option value="score-desc">Score: high to low</option>
-      <option value="score-asc">Score: low to high</option>
-      <option value="reviewed">Newest reviewed</option>
-      <option value="year">Year (newest)</option>
-      <option value="artist">Artist A-Z</option>
-    </select>
-    <select id="genre" aria-label="Genre">
-      <option value="">All genres</option>
-      {genres.map((g) => <option value={g.toLowerCase()}>{g}</option>)}
-    </select>
-  </div>
+  <section class="hero" aria-labelledby="home-h">
+    <div class="intro">
+      <h1 id="home-h">{SITE.title}</h1>
+      <p class="tagline">{SITE.tagline}</p>
+      <dl class="stats">
+        <div><dt>albums reviewed</dt><dd>{items.length}</dd></div>
+        <div><dt>average score</dt><dd>{avg.toFixed(1)}</dd></div>
+        <div><dt>top genre</dt><dd class="small">{topGenre}</dd></div>
+      </dl>
+      <p class="actions">
+        <button type="button" class="btn primary" data-crate="all" data-js-only>Dig the crate</button>
+        <a class="btn" href="#all" data-open-all>All albums</a>
+      </p>
+    </div>
 
-  <ul class="grid" id="grid">
-    {reviews.map((r) => (
-      <li
-        class="card"
-        data-artist={r.data.artist}
-        data-album={r.data.album}
-        data-year={r.data.year}
-        data-score={r.data.score}
-        data-reviewed={r.data.reviewed.getTime()}
-        data-genres={r.data.genre.join('|').toLowerCase()}
-      >
-        <a href={`/albums/${r.id}/`}>
-          {r.data.cover ? (
-            <Image src={r.data.cover} alt={`${r.data.album} cover`} width={400} height={400} class="cover" />
-          ) : (
-            <div class="cover placeholder" aria-hidden="true">{r.data.album.charAt(0)}</div>
-          )}
-          <div class="meta">
-            <span class="score">{r.data.score!.toFixed(1)}</span>
-            <strong class="album">{r.data.album}</strong>
-            <span class="artist">{r.data.artist}</span>
-            <span class="year">{r.data.year}</span>
-          </div>
-        </a>
-      </li>
-    ))}
-  </ul>
-  <p id="empty" hidden>No albums match.</p>
+    <div class="eq-wrap">
+      <div class="eq" data-eq style={`--max:${maxN}`} role="group" aria-label="Score spectrum: number of albums at each score from 1 to 10">
+        {bands.map(({ band, list, color, foil }, k) => (
+          <a
+            class={`band${foil ? ' is-foil' : ''}${list.length === 0 ? ' is-empty' : ''}`}
+            href="#all"
+            data-band={band}
+            data-count={list.length}
+            data-range={BAND_RANGE(band)}
+            style={`--c:${foil ? FOIL_FLAT : color};--i:${k};--n:${list.length};--gap:${list.length > 24 ? 0 : 2}px`}
+            aria-label={`Score ${BAND_RANGE(band)}: ${list.length} ${list.length === 1 ? 'album' : 'albums'}`}
+          >
+            <span class="area">
+              <span class="peak"></span>
+              {list.length === 0 ? <span class="stack base"></span> : (
+                <span class="stack">
+                  {list.slice(0, SEGS).map((i) => (
+                    <i class={`seg${foil ? ' foil-seg' : ''}`} style={i.thumb ? undefined : `background:${placeholderGradient(i.r.data.album, i.r.data.artist)}`}>
+                      {i.thumb && <img src={i.thumb} alt="" width="120" height="120" loading="lazy" decoding="async" />}
+                    </i>
+                  ))}
+                  {list.length > SEGS && <i class="seg fill" style={`flex:${list.length - SEGS}`}></i>}
+                </span>
+              )}
+            </span>
+            <span class={`lab${foil ? ' foil-text' : ''}`}>{band}</span>
+          </a>
+        ))}
+        <div class="tip" data-tip hidden aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="latest" aria-labelledby="latest-h">
+    <h2 id="latest-h">Latest reviews</h2>
+    <ul class="latest-row">
+      {latest.map(({ r, accent }) => (
+        <li class="card" style={`--accent:${accent}`}>
+          <a href={`/albums/${r.id}/`}>
+            <div class="art">
+              <Cover entry={r} size={480} class="art-img" />
+              <div class="badge"><Score score={r.data.score!} size="sm" /></div>
+            </div>
+            <div class="meta">
+              <strong class="album">{r.data.album}</strong>
+              <span class="artist">{r.data.artist}</span>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="all" id="all" aria-labelledby="all-h">
+    <div class="all-head">
+      <h2 id="all-h">All albums <span class="n">{items.length}</span></h2>
+      <button type="button" class="btn" id="toggle-all" data-js-only aria-expanded="false" aria-controls="all-panel">Show all albums</button>
+    </div>
+    <div id="all-panel" hidden>
+      <div class="controls">
+        <input type="search" id="q" placeholder="Search artist or album" aria-label="Search artist or album" />
+        <select id="sort" aria-label="Sort by">
+          <option value="score-desc">Score: high to low</option>
+          <option value="score-asc">Score: low to high</option>
+          <option value="reviewed">Newest reviewed</option>
+          <option value="year">Year (newest)</option>
+          <option value="artist">Artist A-Z</option>
+        </select>
+        <div class="views" role="group" aria-label="View">
+          <button type="button" data-view="grid" aria-pressed="true">Grid</button>
+          <button type="button" data-view="list" aria-pressed="false">List</button>
+        </div>
+      </div>
+
+      <div class="chips" role="group" aria-label="Filter by genre">
+        <button type="button" class="chip" data-genre="" aria-pressed="true">All</button>
+        {genres.map((g) => <button type="button" class="chip" data-genre={g.toLowerCase()} aria-pressed="false">{g}</button>)}
+        <button type="button" class="chip dig" data-dig data-js-only>Dig this selection</button>
+      </div>
+
+      <ul class="grid" id="grid" data-view="grid">
+        {bySc.map(({ r, accent }) => (
+          <li
+            class="card"
+            style={`--accent:${accent}`}
+            data-artist={r.data.artist}
+            data-album={r.data.album}
+            data-year={r.data.year ?? 0}
+            data-score={r.data.score}
+            data-reviewed={r.data.reviewed.getTime()}
+            data-genres={r.data.genre.join('|').toLowerCase()}
+          >
+            <a href={`/albums/${r.id}/`}>
+              <div class="art">
+                <Cover entry={r} size={480} class="art-img" />
+                <div class="badge"><Score score={r.data.score!} size="sm" /></div>
+              </div>
+              <div class="meta">
+                <strong class="album">{r.data.album}</strong>
+                <span class="artist">{r.data.artist}</span>
+                <span class="sub">{r.data.year ?? ''}{r.data.year ? ' / ' : ''}{r.data.genre.join(', ')}</span>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p id="empty" hidden>No albums match. Clear the search or pick another genre.</p>
+    </div>
+  </section>
+
+  <noscript><style is:inline>#all-panel[hidden] { display: block !important; }</style></noscript>
+  <Crate />
+  <script type="application/json" id="crate-data" is:inline set:html={crateJson}></script>
 </Base>
 
+<script>import '../scripts/home';</script>
+
 <style>
-  .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.5rem 0 1.5rem; }
+  /* ---------- hero ---------- */
+  .hero { display: grid; gap: 2rem; padding: 1.2rem 0 2.5rem; position: relative; }
+  .hero::before { content: ''; position: absolute; inset: 20% -10% -10% -10%; z-index: -1; pointer-events: none;
+    background: linear-gradient(90deg, var(--s1), var(--s2), var(--s3), var(--s4), var(--s5), var(--s6), var(--s7), var(--s8), var(--s9), #FF2E88);
+    opacity: .07; filter: blur(70px); mask: linear-gradient(to bottom, transparent, #000 45%, transparent); -webkit-mask: linear-gradient(to bottom, transparent, #000 45%, transparent); }
+  @media (min-width: 1000px) { .hero { grid-template-columns: minmax(300px, 4fr) 7fr; align-items: end; gap: 3.5rem; padding-top: 2.5rem; } }
+  h1 { margin: 0; font-size: clamp(2.9rem, 8vw, 5.6rem); font-weight: 800; line-height: .92; letter-spacing: -0.055em; text-wrap: balance; }
+  .tagline { margin: 1.1rem 0 0; max-width: 34ch; color: var(--muted); font-family: var(--serif); font-size: 1.2rem; line-height: 1.45; }
+  .stats { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin: 1.8rem 0 0; }
+  .stats div { display: flex; flex-direction: column-reverse; }
+  .stats dt { color: var(--muted); font-size: .85rem; }
+  .stats dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.04em; line-height: 1.05; }
+  .stats dd.small { font-size: clamp(1.3rem, 3vw, 1.8rem); padding-top: .35rem; }
+  .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.6rem 0 0; }
+  .btn { display: inline-flex; align-items: center; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: .55rem 1.1rem; font: inherit; font-size: .95rem; cursor: pointer; transition: border-color .15s, background .15s; }
+  .btn:hover { border-color: var(--muted); background: rgba(255,255,255,.04); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  .btn.primary:hover { background: #fff; }
+
+  /* ---------- spectrum wall ---------- */
+  .eq-wrap { min-width: 0; }
+  .eq { --area: 340px; --seg: min(76px, calc(var(--area) / var(--max, 1))); position: relative; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: clamp(3px, 1.1vw, 10px); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  @media (max-width: 600px) { .eq { --area: 250px; --seg: min(56px, calc(var(--area) / var(--max, 1))); } }
+  .band { display: flex; flex-direction: column; min-width: 0; border-radius: 4px; outline-offset: 4px; }
+  .area { display: flex; flex-direction: column; justify-content: flex-end; height: calc(var(--area) + 22px); }
+  .peak { height: 3px; margin-bottom: 3px; border-radius: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); animation: peak 2.8s ease-in-out infinite; animation-delay: calc(var(--i) * -.43s); }
+  .is-empty .peak { opacity: 0; animation: none; }
+  .stack { display: flex; flex-direction: column; gap: var(--gap, 2px); height: calc(var(--n) * var(--seg)); transform-origin: bottom; animation: rise .9s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--i) * 65ms + 120ms); transition: filter .2s, box-shadow .2s; }
+  .stack.base { height: 3px; background: var(--c); opacity: .5; border-radius: 2px; }
+  .seg { position: relative; display: block; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 2px; background: #1a1a20; isolation: isolate; }
+  .seg img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(.82); transition: filter .2s; }
+  /* the whole spectrum is tinted by its score colour */
+  .seg::after { content: ''; position: absolute; inset: 0; background: var(--c); mix-blend-mode: color; opacity: .8; transition: opacity .2s; }
+  .foil-seg::after { background: conic-gradient(from var(--fa), #FFD86B, #FF2E88, #9BE8FF, #FFD86B); animation: foilspin 14s linear infinite; mix-blend-mode: color; }
+  .band.lit .stack, .band:focus-visible .stack { box-shadow: 0 0 28px -6px var(--c); }
+  .band.lit .seg::after, .band:focus-visible .seg::after { opacity: .28; }
+  .band.lit .seg img, .band:focus-visible .seg img { filter: brightness(1.12); }
+  .band.lit .peak { animation-play-state: paused; transform: translateY(-4px); }
+  .stack:not(.base) { animation-name: rise, vu; animation-duration: .9s, 3.4s; animation-timing-function: cubic-bezier(.2,.8,.2,1), ease-in-out; animation-iteration-count: 1, infinite; animation-delay: calc(var(--i) * 65ms + 120ms), calc(var(--i) * -.37s + 1s); animation-fill-mode: backwards, none; }
+  .lab { margin-top: .5rem; text-align: center; font-family: var(--display); font-weight: 700; font-size: .95rem; color: var(--c); font-variant-numeric: tabular-nums; opacity: .85; transition: opacity .2s, transform .2s; }
+  .band.lit .lab, .band:focus-visible .lab { opacity: 1; transform: translateY(-2px); }
+  .foil-text { background: linear-gradient(100deg, #FFD86B, #FF7DB4, #9BE8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tip { position: absolute; top: 0; left: 0; z-index: 3; transform: translate(-50%, -100%); margin-top: -.2rem; padding: .35rem .7rem; border-radius: 8px; background: #fff; color: #0a0a0c; font-size: .85rem; line-height: 1.3; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  .tip strong { font-weight: 700; }
+  @keyframes rise { from { transform: scaleY(0); opacity: 0; } }
+  @keyframes peak { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-9px); } 70% { transform: translateY(-3px); } }
+  @keyframes vu { 0%, 100% { filter: brightness(.9); } 50% { filter: brightness(1.18); } }
+
+  /* ---------- sections ---------- */
+  .latest, .all { margin-top: 1.5rem; }
+  h2 { margin: 0 0 1rem; font-size: 1.35rem; }
+  .n { margin-left: .4rem; color: var(--muted); font-weight: 500; font-size: 1rem; }
+  .latest-row { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, calc((100% - 4 * clamp(.7rem, 1.6vw, 1.25rem)) / 5)); gap: clamp(.7rem, 1.6vw, 1.25rem); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .6rem; }
+  @media (max-width: 640px) { .latest-row { grid-auto-columns: 42vw; } }
+  .latest-row .card { scroll-snap-align: start; }
+  .all { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .all-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+  .all-head h2 { margin: 0; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
   .controls input, .controls select {
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 8px; padding: 0.55rem 0.75rem; font: inherit; font-size: 0.95rem;
+    border-radius: 999px; padding: .55rem 1rem; font: inherit; font-size: .95rem;
   }
-  .controls input { flex: 1 1 200px; }
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative; transition: transform .15s; }
-  .card:hover { transform: translateY(-3px); }
-  .card a { display: block; color: inherit; text-decoration: none; }
-  .cover { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
-  .placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #2a2d38, #15171d); color: var(--muted); font-size: 4rem; font-weight: 700; }
-  .meta { display: flex; flex-direction: column; padding: 0.7rem 0.85rem 0.9rem; gap: 0.1rem; }
-  .album { line-height: 1.25; }
-  .artist, .year { color: var(--muted); font-size: 0.9rem; }
-  .score { position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(0,0,0,.75); color: var(--accent); font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.95rem; backdrop-filter: blur(4px); }
+  .controls input { flex: 1 1 220px; }
+  .views { display: flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; background: var(--surface); }
+  .views button { background: none; border: 0; color: var(--muted); font: inherit; font-size: .9rem; padding: .55rem 1rem; cursor: pointer; }
+  .views button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.5rem; }
+  .chip { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: .25rem .85rem; font: inherit; font-size: .85rem; cursor: pointer; transition: color .15s, border-color .15s; }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .chip.dig { margin-left: auto; border-style: dashed; color: var(--text); }
+
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(.7rem, 1.6vw, 1.25rem); grid-template-columns: repeat(2, 1fr); }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 960px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  @media (min-width: 1200px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+  .card[hidden] { display: none; }
+  .card a { display: block; }
+  .art { position: relative; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.06); transition: transform .25s ease, box-shadow .25s ease; }
+  .card a:hover .art, .card a:focus-visible .art { transform: translateY(-4px) scale(1.015); box-shadow: 0 0 0 1px var(--accent), 0 14px 40px -8px var(--accent); }
+  .badge { position: absolute; right: .5rem; bottom: .5rem; border-radius: 50%; background: rgba(8,8,10,.82); backdrop-filter: blur(6px); }
+  .meta { display: flex; flex-direction: column; padding: .6rem .1rem 0; line-height: 1.3; }
+  .album { font-family: var(--display); font-weight: 700; letter-spacing: -0.015em; }
+  .artist { color: var(--muted); font-size: .9rem; }
+  .sub { color: var(--muted); font-size: .8rem; opacity: .8; }
+
+  /* list view */
+  .grid[data-view="list"] { grid-template-columns: 1fr; gap: 0; }
+  .grid[data-view="list"] .card a { display: grid; grid-template-columns: 3.25rem 1fr; align-items: center; gap: .9rem; padding: .55rem .4rem; border-bottom: 1px solid var(--border); border-radius: 6px; }
+  .grid[data-view="list"] .card a:hover { background: var(--surface); }
+  .grid[data-view="list"] .art { display: contents; }
+  .grid[data-view="list"] .art :global(.art-img), .grid[data-view="list"] .art :global(.cover) { width: 3.25rem; border-radius: 4px; grid-column: 1; grid-row: 1; }
+  .grid[data-view="list"] .card a:hover .art, .grid[data-view="list"] .card a:focus-visible .art { transform: none; box-shadow: none; }
+  .grid[data-view="list"] .meta { grid-column: 2; grid-row: 1; padding: 0 3.4rem 0 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .35rem; }
+  .grid[data-view="list"] .artist { order: -1; font-size: 1rem; }
+  .grid[data-view="list"] .artist::after { content: ' -'; }
+  .grid[data-view="list"] .sub { flex-basis: 100%; order: 2; }
+  .grid[data-view="list"] .badge { position: absolute; right: .4rem; top: 50%; bottom: auto; margin-top: -1.3rem; background: none; backdrop-filter: none; }
+  .grid[data-view="list"] .card { position: relative; }
   #empty { color: var(--muted); }
 </style>
-
-<script is:inline>
-  (function () {
-    var grid = document.getElementById('grid');
-    var cards = Array.prototype.slice.call(grid.children);
-    var q = document.getElementById('q');
-    var sort = document.getElementById('sort');
-    var genre = document.getElementById('genre');
-    var empty = document.getElementById('empty');
-    var cmp = {
-      'score-desc': function (a, b) { return b.dataset.score - a.dataset.score; },
-      'score-asc': function (a, b) { return a.dataset.score - b.dataset.score; },
-      reviewed: function (a, b) { return b.dataset.reviewed - a.dataset.reviewed; },
-      year: function (a, b) { return b.dataset.year - a.dataset.year; },
-      artist: function (a, b) { return a.dataset.artist.localeCompare(b.dataset.artist); }
-    };
-    function update() {
-      var term = q.value.trim().toLowerCase();
-      var g = genre.value;
-      var shown = 0;
-      cards.sort(cmp[sort.value]).forEach(function (c) {
-        grid.appendChild(c);
-        var text = (c.dataset.artist + ' ' + c.dataset.album).toLowerCase();
-        var ok = (!term || text.indexOf(term) > -1) && (!g || c.dataset.genres.split('|').indexOf(g) > -1);
-        c.hidden = !ok;
-        if (ok) shown++;
-      });
-      empty.hidden = shown > 0;
-    }
-    [q, sort, genre].forEach(function (el) { el.addEventListener('input', update); });
-  })();
-</script>

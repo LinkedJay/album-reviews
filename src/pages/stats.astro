@@ -1,0 +1,161 @@
+---
+import Base from '../layouts/Base.astro';
+import Cover from '../components/Cover.astro';
+import Score from '../components/Score.astro';
+import { getByReviewed, scoreColor, scoreBand, FOIL_FLAT, getAccentOrPlaceholder } from '../lib';
+
+const reviews = await getByReviewed();
+const total = reviews.length;
+const scores = reviews.map((r) => r.data.score!);
+const avg = total ? scores.reduce((a, b) => a + b, 0) / total : 0;
+
+const hist = Array.from({ length: 10 }, (_, i) => ({ band: i + 1, n: 0 }));
+for (const s of scores) hist[scoreBand(s) - 1].n++;
+const hmax = Math.max(1, ...hist.map((h) => h.n));
+
+const avgOf = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+const genreMap = new Map<string, number[]>();
+for (const r of reviews) for (const g of r.data.genre) genreMap.set(g, [...(genreMap.get(g) ?? []), r.data.score!]);
+const genres = [...genreMap.entries()].map(([g, l]) => ({ g, n: l.length, avg: avgOf(l) })).sort((a, b) => b.n - a.n || a.g.localeCompare(b.g)).slice(0, 10);
+const gmax = Math.max(1, ...genres.map((g) => g.n));
+
+const decMap = new Map<number, number[]>();
+for (const r of reviews) if (r.data.year) { const d = Math.floor(r.data.year / 10) * 10; decMap.set(d, [...(decMap.get(d) ?? []), r.data.score!]); }
+const decades = [...decMap.entries()].map(([d, l]) => ({ d, n: l.length, avg: avgOf(l) })).sort((a, b) => a.d - b.d);
+const dmax = Math.max(1, ...decades.map((d) => d.n));
+
+const byScore = [...reviews].sort((a, b) => b.data.score! - a.data.score! || b.data.reviewed.getTime() - a.data.reviewed.getTime());
+const highest = byScore[0];
+const lowest = [...byScore].reverse().sort((a, b) => a.data.score! - b.data.score! || b.data.reviewed.getTime() - a.data.reviewed.getTime())[0];
+
+const artistMap = new Map<string, number[]>();
+for (const r of reviews) artistMap.set(r.data.artist, [...(artistMap.get(r.data.artist) ?? []), r.data.score!]);
+const topArtist = [...artistMap.entries()].map(([a, l]) => ({ a, n: l.length, avg: avgOf(l) })).sort((x, y) => y.n - x.n || y.avg - x.avg || x.a.localeCompare(y.a))[0];
+
+const col = (s: number) => (s >= 10 ? FOIL_FLAT : scoreColor(s));
+const accents = {
+  hi: highest ? await getAccentOrPlaceholder(highest) : '',
+  lo: lowest ? await getAccentOrPlaceholder(lowest) : '',
+};
+
+// histogram geometry
+const W = 600, H = 220, padB = 28, padT = 22, bw = W / 10;
+---
+<Base title="Stats" description="Score distribution, genres and decades across every review.">
+  <h1>Stats</h1>
+  {total === 0 ? <p class="muted">No reviews yet.</p> : (
+  <>
+  <dl class="headline">
+    <div><dt>albums reviewed</dt><dd>{total}</dd></div>
+    <div><dt>average score</dt><dd>{avg.toFixed(1)}</dd></div>
+    {topArtist && <div><dt>most reviewed artist</dt><dd class="sm">{topArtist.a}<span> {topArtist.n} {topArtist.n === 1 ? 'album' : 'albums'}</span></dd></div>}
+  </dl>
+
+  <section aria-labelledby="dist-h" class="block">
+    <h2 id="dist-h">Score distribution</h2>
+    <svg class="hist" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Albums per score band: ${hist.map((h) => `${h.band}: ${h.n}`).join(', ')}`}>
+      <defs>
+        <linearGradient id="hist-foil" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FFD86B" /><stop offset=".5" stop-color="#FF2E88" /><stop offset="1" stop-color="#9BE8FF" />
+        </linearGradient>
+      </defs>
+      <line x1="0" x2={W} y1={H - padB} y2={H - padB} stroke="rgba(255,255,255,.14)" />
+      {hist.map((h) => {
+        const bh = h.n === 0 ? 2 : ((H - padB - padT) * h.n) / hmax;
+        const x = h.band - 1;
+        const fill = h.band === 10 ? 'url(#hist-foil)' : scoreColor(h.band);
+        return (
+          <g>
+            <rect x={x * bw + 6} y={H - padB - bh} width={bw - 12} height={bh} rx="3" fill={fill} opacity={h.n === 0 ? 0.35 : 1} />
+            <text x={x * bw + bw / 2} y={H - padB - bh - 6} text-anchor="middle" class="cnt">{h.n}</text>
+            <text x={x * bw + bw / 2} y={H - 8} text-anchor="middle" class="axis" fill={h.band === 10 ? '#FF7DB4' : scoreColor(h.band)}>{h.band}</text>
+          </g>
+        );
+      })}
+    </svg>
+    <p class="note">Scores are bucketed by whole number, so 8.5 counts in the 8 band. Only an exact 10 lands in the last band.</p>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="genre-h" class="block">
+      <h2 id="genre-h">Top genres</h2>
+      <ul class="bars">
+        {genres.map((g) => (
+          <li>
+            <span class="lbl">{g.g}</span>
+            <span class="track"><span class="fill" style={`width:${(g.n / gmax) * 100}%;--c:${col(g.avg)}`}></span></span>
+            <span class="val">{g.n}<small> avg {g.avg.toFixed(1)}</small></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+    <section aria-labelledby="dec-h" class="block">
+      <h2 id="dec-h">Decades</h2>
+      {decades.length === 0 ? <p class="muted">No release years recorded.</p> : (
+      <ul class="bars">
+        {decades.map((d) => (
+          <li>
+            <span class="lbl">{d.d}s</span>
+            <span class="track"><span class="fill" style={`width:${(d.n / dmax) * 100}%;--c:${col(d.avg)}`}></span></span>
+            <span class="val">{d.n}<small> avg {d.avg.toFixed(1)}</small></span>
+          </li>
+        ))}
+      </ul>
+      )}
+    </section>
+  </div>
+
+  <section aria-labelledby="ext-h" class="block">
+    <h2 id="ext-h">Highest and lowest</h2>
+    <div class="ext">
+      {[{ r: highest, label: 'Highest rated', a: accents.hi }, { r: lowest, label: 'Lowest rated', a: accents.lo }].map(({ r, label, a }) => (
+        <a class="ext-card" href={`/albums/${r.id}/`} style={`--accent:${a}`}>
+          <span class="ext-cover"><Cover entry={r} size={240} /></span>
+          <span class="ext-txt">
+            <small>{label}</small>
+            <strong>{r.data.album}</strong>
+            <span>{r.data.artist}</span>
+          </span>
+          <Score score={r.data.score!} size="md" />
+        </a>
+      ))}
+    </div>
+  </section>
+  </>
+  )}
+</Base>
+
+<style>
+  h1 { margin: 1rem 0 1.5rem; font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 800; letter-spacing: -0.05em; }
+  .muted { color: var(--muted); }
+  .headline { display: flex; flex-wrap: wrap; gap: .8rem 3rem; margin: 0 0 2.5rem; }
+  .headline div { display: flex; flex-direction: column-reverse; }
+  .headline dt { color: var(--muted); font-size: .9rem; }
+  .headline dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 5vw, 3.4rem); letter-spacing: -0.04em; line-height: 1.05; }
+  .headline dd.sm { font-size: clamp(1.4rem, 3vw, 2rem); padding-top: .5rem; }
+  .headline dd.sm span { color: var(--muted); font-size: .9rem; font-weight: 500; letter-spacing: 0; }
+  .block { margin-bottom: 3rem; }
+  h2 { margin: 0 0 1rem; font-size: 1.3rem; }
+  .hist { width: 100%; max-width: 760px; height: auto; display: block; overflow: visible; }
+  .cnt { fill: var(--text); font: 600 13px var(--display); }
+  .axis { font: 700 14px var(--display); }
+  .note { color: var(--muted); font-size: .85rem; margin: .8rem 0 0; max-width: 60ch; }
+  .cols { display: grid; gap: 0 3.5rem; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { .cols { grid-template-columns: 1fr 1fr; } }
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+  .bars li { display: grid; grid-template-columns: minmax(5.5rem, 8.5rem) 1fr auto; align-items: center; gap: .8rem; }
+  .lbl { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .track { height: .9rem; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .fill { display: block; height: 100%; border-radius: 99px; background: var(--c); min-width: 6px; }
+  .val { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 5.5rem; text-align: right; }
+  .val small { color: var(--muted); font-weight: 400; font-size: .75rem; }
+  .ext { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 800px) { .ext { grid-template-columns: 1fr 1fr; } }
+  .ext-card { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.4rem .8rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface)); transition: border-color .15s; }
+  .ext-card:hover { border-color: var(--accent); }
+  .ext-cover { flex: none; width: 5.2rem; border-radius: 6px; overflow: hidden; }
+  .ext-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
+  .ext-txt small { color: var(--muted); font-size: .8rem; }
+  .ext-txt strong { font-family: var(--display); font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ext-txt span { color: var(--muted); font-size: .9rem; }
+</style>

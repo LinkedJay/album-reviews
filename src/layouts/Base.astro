@@ -1,48 +1,98 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import { SITE } from '../site.config';
-interface Props { title?: string; description?: string }
-const { title, description = SITE.description } = Astro.props;
+import { scoreColor } from '../lib';
+interface Props { title?: string; description?: string; accent?: string }
+const { title, description = SITE.description, accent } = Astro.props;
+const scoreVars = Array.from({ length: 10 }, (_, i) => `--s${i + 1}:${scoreColor(i + 1)}`).join(';');
 const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" style={`${scoreVars};${accent ? `--accent:${accent}` : ''}`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090b" />
     <title>{fullTitle}</title>
+    <ClientRouter />
+    <noscript><style>.sound, [data-js-only] { display: none !important; }</style></noscript>
     <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <a href="/" class="brand">{SITE.title}</a>
-      <a href="/rss.xml" class="rss">RSS</a>
+      <nav class="nav" aria-label="Main">
+        <a href="/" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Home</a>
+        <a href="/stats/" aria-current={Astro.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
+        <a href="/rss.xml">RSS</a>
+        <button type="button" class="sound" data-sound-toggle aria-pressed="false" aria-label="Sound effects" title="Sound off">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+            <path class="w1" d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+            <path class="w2" d="M18 6.8a7.4 7.4 0 0 1 0 10.4" />
+            <path class="x" d="M16 9.5l5 5M21 9.5l-5 5" />
+          </svg>
+        </button>
+      </nav>
     </header>
-    <main><slot /></main>
-    <footer class="site-footer">&copy; {new Date().getFullYear()} {SITE.author}</footer>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <span>{SITE.title} by {SITE.author}</span>
+      <a href="/rss.xml">RSS feed</a>
+    </footer>
   </body>
 </html>
 
+<script>import '../scripts/shell';</script>
+
 <style is:global>
   :root {
-    --bg: #0e0f12; --surface: #17191f; --border: #262a33;
-    --text: #e8e9ed; --muted: #9096a3; --accent: #7cc4ff;
+    --bg: #08080a; --surface: #131316; --surface-2: #1b1b20; --border: #26262d;
+    --text: #efede8; --muted: #9d9ba6; --accent: #8fa6ff;
+    --display: 'Bricolage Grotesque', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); color: var(--text); }
+  html { background: var(--bg); color: var(--text); scroll-behavior: smooth; overflow-x: clip; }
   body {
-    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
-    font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    margin: 0; min-height: 100vh; overflow-x: clip; display: flex; flex-direction: column;
+    font: 16px/1.55 var(--body); -webkit-font-smoothing: antialiased;
   }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .site-header, main, .site-footer { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 1.25rem; }
-  .site-header { display: flex; justify-content: space-between; align-items: baseline; padding-top: 1.5rem; padding-bottom: 1rem; }
-  .brand { color: var(--text); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.01em; }
-  .rss { color: var(--muted); font-size: 0.85rem; }
-  main { flex: 1; padding-top: 1rem; padding-bottom: 3rem; }
-  .site-footer { color: var(--muted); font-size: 0.85rem; padding-top: 1.5rem; padding-bottom: 2rem; border-top: 1px solid var(--border); }
-  h1, h2 { line-height: 1.2; letter-spacing: -0.02em; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .skip { position: absolute; left: 1rem; top: -4rem; background: var(--text); color: var(--bg); padding: .5rem .8rem; border-radius: 6px; z-index: 10; }
+  .skip:focus { top: 1rem; }
+  .site-header, main, .site-footer { width: 100%; max-width: 1280px; margin: 0 auto; padding-left: clamp(1rem, 3vw, 2rem); padding-right: clamp(1rem, 3vw, 2rem); }
+  .site-header { display: flex; justify-content: space-between; align-items: baseline; padding-top: 1.4rem; padding-bottom: 1rem; position: relative; z-index: 1; }
+  .brand { font-family: var(--display); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.03em; }
+  .nav { display: flex; align-items: center; gap: 1.1rem; font-size: .9rem; color: var(--muted); }
+  .nav a { padding: .2rem 0; border-bottom: 1px solid transparent; }
+  .nav a:hover { color: var(--text); }
+  .nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--text); }
+  .sound { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+  .sound:hover { color: var(--text); border-color: var(--muted); }
+  .sound svg { width: 1.15rem; height: 1.15rem; }
+  .sound .w1, .sound .w2 { display: none; }
+  .sound[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: rgba(255,255,255,.06); }
+  .sound[aria-pressed="true"] .w1, .sound[aria-pressed="true"] .w2 { display: inline; }
+  .sound[aria-pressed="true"] .x { display: none; }
+  .site-footer a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  main { flex: 1; padding-bottom: 4rem; position: relative; }
+  .site-footer { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .85rem; padding-top: 1.5rem; padding-bottom: 2rem; border-top: 1px solid var(--border); }
+  @property --fa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes foilspin { to { --fa: 360deg; } }
+  /* Score 10: the only animated colour on the site. */
+  .foil-bg { background: conic-gradient(from var(--fa), #FFD86B, #FF2E88, #9BE8FF, #FFD86B); animation: foilspin 14s linear infinite; }
+  h1, h2, h3 { font-family: var(--display); line-height: 1.1; letter-spacing: -0.03em; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .001ms !important; animation: none !important; }
+  }
 </style>

@@ -21,6 +21,8 @@ collections:
       - { name: year, label: Year, widget: number, value_type: int }
       - { name: genre, label: Genre, widget: list }
       - { name: score, label: Score, widget: number, value_type: float, min: 0, max: 10, required: false }
+      - { name: song, label: Recommended song, widget: string, required: false }
+      - { name: spotify, label: Spotify link, widget: string, required: false, hint: 'Spotify track URL or spotify:track: URI' }
       - { name: cover, label: Cover, widget: image, required: false }
       - { name: reviewed, label: Reviewed, widget: datetime, format: YYYY-MM-DD, date_format: YYYY-MM-DD, time_format: false }
       - { name: draft, label: Draft, widget: boolean, default: false }

@@ -1,0 +1,22 @@
+---
+import { Image } from 'astro:assets';
+import { initials, placeholderGradient, type Review } from '../lib';
+interface Props { entry: Review; size: number; eager?: boolean; class?: string; vt?: string; }
+const { entry, size, eager = false, class: cls = '', vt } = Astro.props;
+const vtStyle = vt ? `view-transition-name:${vt}` : undefined;
+const d = entry.data;
+---
+{d.cover ? (
+  <Image src={d.cover} alt={`${d.album} by ${d.artist}, album cover`} width={size} height={size} loading={eager ? 'eager' : 'lazy'} class={`cover ${cls}`} style={vtStyle} data-cover />
+) : (
+  <div class={`cover placeholder ${cls}`} style={`background:${placeholderGradient(d.album, d.artist)};${vtStyle ?? ''}`} data-cover role="img" aria-label={`${d.album} by ${d.artist}, generated cover`}>
+    <span>{initials(d.album, d.artist)}</span>
+  </div>
+)}
+
+<style>
+  .cover { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: #17171b; }
+  .placeholder { display: grid; place-items: center; }
+  .placeholder span { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 9cqw, 4rem); color: rgba(255,255,255,.82); letter-spacing: -0.04em; text-shadow: 0 2px 18px rgba(0,0,0,.35); }
+  .placeholder { container-type: inline-size; }
+</style>

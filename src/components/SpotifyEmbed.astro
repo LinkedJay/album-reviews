@@ -1,0 +1,78 @@
+---
+interface Props { song?: string; spotify?: string; }
+const { song, spotify } = Astro.props;
+
+function parseId(v?: string): string | undefined {
+  if (!v) return undefined;
+  const s = v.trim();
+  const uri = s.match(/^spotify:track:([A-Za-z0-9]+)$/);
+  if (uri) return uri[1];
+  const url = s.match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]+)/);
+  return url ? url[1] : undefined;
+}
+const id = parseId(spotify);
+const title = song?.trim();
+---
+{(title || id) && (
+  <section class="song" aria-labelledby="song-h">
+    <div class="row">
+      {id ? (
+        <button type="button" class="play" data-spotify-play={id} aria-label={`Play ${title ?? 'the recommended song'} with Spotify`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" /></svg>
+        </button>
+      ) : (
+        <span class="note" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="6.5" cy="18" r="2.5" fill="currentColor" /><circle cx="16.5" cy="16" r="2.5" fill="currentColor" /></svg>
+        </span>
+      )}
+      <div class="txt">
+        <h2 id="song-h">Recommended: <em>{title ?? 'Listen on Spotify'}</em></h2>
+        <p>
+          {id ? 'Press play to load the Spotify player. The record on this page starts to spin.' : 'The one track to start with.'}
+          {id && <a href={`https://open.spotify.com/track/${id}`} rel="noopener" target="_blank"> Open in Spotify</a>}
+        </p>
+      </div>
+    </div>
+    {id && <div class="player" data-player></div>}
+  </section>
+)}
+
+<style>
+  .song { margin-top: 2.5rem; max-width: 65ch; padding: 1.1rem 1.2rem; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface) 70%); }
+  .row { display: flex; align-items: center; gap: 1rem; }
+  .play, .note { flex: none; width: 3.25rem; height: 3.25rem; border-radius: 50%; display: grid; place-items: center; }
+  .play { border: 0; background: var(--accent); color: #0a0a0c; cursor: pointer; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); transition: transform .15s, box-shadow .25s; }
+  .play:hover { transform: scale(1.06); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .play svg { width: 1.5rem; margin-left: .12rem; }
+  .note { border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border)); color: var(--accent); }
+  .note svg { width: 1.5rem; }
+  h2 { margin: 0; font-size: 1.15rem; letter-spacing: -0.02em; }
+  h2 em { font-style: normal; color: var(--accent); }
+  p { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+  p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .player { margin-top: 1rem; }
+  .player:empty { display: none; }
+  .player :global(iframe) { width: 100%; height: 152px; border: 0; border-radius: 12px; display: block; }
+</style>
+
+<script>
+  // Delegated once; survives view-transition navigations.
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest<HTMLElement>('[data-spotify-play]');
+    if (!btn) return;
+    const box = btn.closest('.song');
+    const player = box?.querySelector<HTMLElement>('[data-player]');
+    if (!player) return;
+    if (!player.querySelector('iframe')) {
+      const f = document.createElement('iframe');
+      f.src = `https://open.spotify.com/embed/track/${btn.dataset.spotifyPlay}?utm_source=generator&theme=0`;
+      f.height = '152';
+      f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      f.loading = 'lazy';
+      f.title = 'Spotify player';
+      player.appendChild(f);
+    }
+    btn.setAttribute('aria-label', 'Spotify player opened');
+    document.dispatchEvent(new CustomEvent('vinyl:play'));
+  });
+</script>

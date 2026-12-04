@@ -1,53 +1,180 @@
 ---
-import { Image } from 'astro:assets';
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import { getPublished } from '../../lib';
+import Score from '../../components/Score.astro';
+import Cover from '../../components/Cover.astro';
+import SpotifyEmbed from '../../components/SpotifyEmbed.astro';
+import { getByReviewed, getAccentOrPlaceholder, scoreColor, isFoil } from '../../lib';
 
 export async function getStaticPaths() {
-  const reviews = await getPublished();
-  return reviews.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+  const reviews = await getByReviewed();
+  return reviews.map((entry, i) => ({
+    params: { id: entry.id },
+    props: {
+      entry,
+      newer: i > 0 ? reviews[i - 1] : undefined,
+      older: i < reviews.length - 1 ? reviews[i + 1] : undefined,
+      more: reviews
+        .filter((o) => o.id !== entry.id && o.data.genre.some((g) => entry.data.genre.includes(g)))
+        .slice(0, 4),
+    },
+  }));
 }
 
-const { entry } = Astro.props;
+const { entry, newer, older, more } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
+const accent = await getAccentOrPlaceholder(entry);
 const date = d.reviewed.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const moreGenre = d.genre[0];
+const foil = isFoil(d.score!);
 ---
-<Base title={`${d.artist} - ${d.album}`}>
+<Base title={`${d.artist} - ${d.album}`} accent={accent}>
+  <div class="tint" aria-hidden="true"></div>
   <a href="/" class="back">&larr; All reviews</a>
   <article>
     <div class="top">
-      {d.cover ? (
-        <Image src={d.cover} alt={`${d.album} cover`} width={600} height={600} class="cover" />
-      ) : (
-        <div class="cover placeholder" aria-hidden="true">{d.album.charAt(0)}</div>
-      )}
+      <div class="vinyl" data-vinyl>
+        <button type="button" class="record" aria-pressed="false" aria-label="Slide the record out or back in">
+          <span class="rot">
+            <span class="grooves"></span>
+            <span class="label">
+              <span class="lscore"><Score score={d.score!} size="fluid" /></span>
+            </span>
+          </span>
+          <span class="shine" aria-hidden="true"></span>
+        </button>
+        <div class="cover-sleeve"><Cover entry={entry} size={800} eager vt={`cover-${entry.id}`} /></div>
+      </div>
       <div class="info">
         <h1>{d.album}</h1>
-        <p class="artist">{d.artist} &middot; {d.year}</p>
-        <p class="genres">{d.genre.map((g) => <span>{g}</span>)}</p>
-        <p class="score"><span>{d.score!.toFixed(1)}</span><small>/10</small></p>
+        <p class="artist">{d.artist}{d.year ? <span class="year"> ({d.year})</span> : null}</p>
+        <ul class="genres">
+          {d.genre.map((g) => <li><a href={`/?genre=${encodeURIComponent(g.toLowerCase())}`}>{g}</a></li>)}
+        </ul>
+        <p class="score-line" style={`--ring:${scoreColor(d.score!)}`}>
+          <span class={`big${foil ? ' foil-text' : ''}`}>{d.score!.toFixed(1)}</span><span class="of">out of 10</span>
+        </p>
         <p class="date">Reviewed <time datetime={d.reviewed.toISOString().slice(0, 10)}>{date}</time></p>
       </div>
     </div>
-    <div class="body"><Content /></div>
+    <div class="prose"><Content /></div>
+    <SpotifyEmbed song={d.song} spotify={d.spotify} />
   </article>
+
+  <nav class="pn" aria-label="More reviews">
+    {older ? (
+      <a href={`/albums/${older.id}/`} rel="prev" class="pn-item">
+        <span class="thumb"><Cover entry={older} size={120} /></span>
+        <span><small>Older</small><strong>{older.data.album}</strong><em>{older.data.artist}</em></span>
+      </a>
+    ) : <span></span>}
+    {newer ? (
+      <a href={`/albums/${newer.id}/`} rel="next" class="pn-item next">
+        <span><small>Newer</small><strong>{newer.data.album}</strong><em>{newer.data.artist}</em></span>
+        <span class="thumb"><Cover entry={newer} size={120} /></span>
+      </a>
+    ) : <span></span>}
+  </nav>
+
+  {more.length > 0 && (
+    <section class="more" aria-labelledby="more-h">
+      <h2 id="more-h">More in {moreGenre}</h2>
+      <ul>
+        {more.map((m) => (
+          <li>
+            <a href={`/albums/${m.id}/`}>
+              <Cover entry={m} size={240} />
+              <strong>{m.data.album}</strong>
+              <span>{m.data.artist}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <noscript><style is:inline>.vinyl { --slide: .8 !important; }</style></noscript>
 </Base>
 
+<script>import '../../scripts/album';</script>
+
 <style>
-  .back { display: inline-block; margin: 0.5rem 0 1.5rem; font-size: 0.95rem; }
-  .top { display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: 2rem; align-items: end; }
-  .cover { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
-  .placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #2a2d38, #15171d); color: var(--muted); font-size: 6rem; font-weight: 700; }
-  h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.8rem); }
-  .artist { margin: 0.25rem 0 0.75rem; color: var(--muted); font-size: 1.15rem; }
-  .genres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
-  .genres span { border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.7rem; font-size: 0.85rem; color: var(--muted); }
-  .score { margin: 0; line-height: 1; }
-  .score span { font-size: clamp(3.5rem, 12vw, 5.5rem); font-weight: 800; color: var(--accent); letter-spacing: -0.03em; }
-  .score small { font-size: 1.4rem; color: var(--muted); margin-left: 0.2rem; }
-  .date { color: var(--muted); font-size: 0.9rem; margin: 0.75rem 0 0; }
-  .body { max-width: 65ch; margin-top: 2.5rem; font-size: 1.05rem; }
-  @media (max-width: 640px) { .top { grid-template-columns: 1fr; } .cover { max-width: 320px; } }
+  .tint { position: absolute; inset: -6rem -50vw auto -50vw; height: 46rem; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse 60% 70% at 32% 20%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%),
+                linear-gradient(to bottom, color-mix(in srgb, var(--accent) 14%, transparent), transparent 80%); }
+  .back { display: inline-block; margin: .5rem 0 1.5rem; font-size: .9rem; color: var(--muted); }
+  .back:hover { color: var(--text); }
+  .top { display: grid; grid-template-columns: auto 1fr; gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+
+  /* ---- vinyl ---- */
+  .vinyl { --s: clamp(170px, 46vw, 380px); --slide: 0; position: relative; width: calc(var(--s) * 1.9); height: var(--s); max-width: 100%; }
+  .cover-sleeve { position: absolute; left: 0; top: 0; width: var(--s); z-index: 2; border-radius: 4px; overflow: hidden; box-shadow: 0 30px 70px -20px color-mix(in srgb, var(--accent) 60%, #000), 0 0 0 1px rgba(255,255,255,.1); }
+  .record { position: absolute; z-index: 1; left: calc(var(--s) * .02); top: calc(var(--s) * .02); width: calc(var(--s) * .96); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: grab; touch-action: pan-y; transform: translateX(calc(var(--slide) * 95%)); transition: transform 1.5s cubic-bezier(.2, .9, .25, 1); filter: drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
+  .record:active { cursor: grabbing; }
+  .record:focus-visible { outline-offset: 5px; border-radius: 50%; }
+  .is-drag .record { transition: none; }
+  .rot { position: absolute; inset: 0; border-radius: 50%; overflow: visible; }
+  .playing .rot { animation: spin 5.5s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .grooves { position: absolute; inset: 0; border-radius: 50%;
+    background:
+      radial-gradient(circle, transparent 0 20%, color-mix(in srgb, var(--accent) 16%, transparent) 38%, transparent 70%),
+      repeating-radial-gradient(circle, #09090b 0 1px, #15151a 1px 2px, #0b0b0e 2px 3.2px);
+    box-shadow: inset 0 0 0 2px #1d1d22, inset 0 0 0 5px #050507, inset 0 0 22px rgba(0,0,0,.8); }
+  .grooves::after { content: ''; position: absolute; inset: 7%; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.05), inset 0 0 0 1px rgba(255,255,255,.04); }
+  .label { position: absolute; left: 50%; top: 50%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 48%, #0d0d10), color-mix(in srgb, var(--accent) 14%, #09090b) 75%);
+    box-shadow: 0 0 0 1.5px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12); }
+  .lscore { width: 74%; display: block; }
+  .shine { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen;
+    background: conic-gradient(from 28deg, transparent 0deg, color-mix(in srgb, var(--accent) 60%, #fff) 14deg, transparent 52deg, transparent 180deg, color-mix(in srgb, var(--accent) 60%, #fff) 194deg, transparent 232deg);
+    opacity: .3; -webkit-mask: radial-gradient(circle, transparent 21%, #000 22%); mask: radial-gradient(circle, transparent 21%, #000 22%); }
+
+  /* ---- info ---- */
+  h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 4.2rem); font-weight: 800; line-height: .98; text-wrap: balance; }
+  .artist { margin: .5rem 0 1.1rem; font-size: clamp(1.1rem, 2.5vw, 1.5rem); color: var(--text); opacity: .85; }
+  .year { color: var(--muted); }
+  .genres { list-style: none; padding: 0; margin: 0 0 1.5rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+  .genres a { display: inline-block; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); border-radius: 999px; padding: .15rem .8rem; font-size: .85rem; transition: background .15s; }
+  .genres a:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .score-line { margin: 0; display: flex; align-items: baseline; gap: .6rem; }
+  .big { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 7vw, 4rem); letter-spacing: -0.05em; line-height: 1; color: var(--ring); }
+  .of { color: var(--muted); font-size: .95rem; }
+  .foil-text { background: linear-gradient(100deg, #FFD86B, #FF7DB4, #9BE8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .date { margin: .6rem 0 0; color: var(--muted); font-size: .9rem; }
+  .date time { color: var(--text); }
+
+  .prose { max-width: 65ch; margin-top: 3rem; font-family: var(--serif); font-size: 1.2rem; line-height: 1.7; }
+  .prose :global(p) { margin: 0 0 1.2em; }
+  .prose :global(h2), .prose :global(h3) { margin: 2em 0 .5em; font-size: 1.4rem; }
+  .prose :global(a) { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .prose :global(blockquote) { margin: 1.5em 0; padding-left: 1.2em; border-left: 3px solid var(--accent); font-style: italic; color: var(--muted); }
+  .prose :global(ul), .prose :global(ol) { padding-left: 1.3em; }
+  .prose :global(strong) { font-weight: 600; }
+
+  .pn { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .pn-item { display: flex; align-items: center; gap: .9rem; padding: .5rem; border-radius: 8px; min-width: 0; transition: background .15s; }
+  .pn-item:hover { background: var(--surface); }
+  .pn-item.next { justify-content: flex-end; text-align: right; grid-column: 2; }
+  .pn-item span:not(.thumb) { display: flex; flex-direction: column; min-width: 0; }
+  .pn-item small { color: var(--muted); font-size: .8rem; }
+  .pn-item strong { font-family: var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pn-item em { font-style: normal; color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thumb { flex: none; width: 3.5rem; border-radius: 4px; overflow: hidden; }
+
+  .more { margin-top: 3rem; }
+  .more h2 { font-size: 1.3rem; margin: 0 0 1rem; }
+  .more ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(2, 1fr); }
+  @media (min-width: 640px) { .more ul { grid-template-columns: repeat(4, 1fr); } }
+  .more a { display: flex; flex-direction: column; line-height: 1.3; }
+  .more a :global(.cover) { border-radius: 6px; margin-bottom: .5rem; transition: transform .2s; }
+  .more a:hover :global(.cover) { transform: translateY(-3px); }
+  .more strong { font-family: var(--display); font-size: .95rem; }
+  .more span { color: var(--muted); font-size: .85rem; }
+
+  @media (max-width: 800px) {
+    .top { grid-template-columns: 1fr; align-items: start; }
+    .vinyl { margin-bottom: .5rem; }
+  }
 </style>

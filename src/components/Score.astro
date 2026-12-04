@@ -1,0 +1,72 @@
+---
+import { scoreColor, isFoil, nextId } from '../lib';
+interface Props { score: number; size?: 'sm' | 'md' | 'lg' | 'fluid'; }
+const { score, size = 'sm' } = Astro.props;
+const clamped = Math.max(0, Math.min(10, score));
+const R = 42;
+const C = 2 * Math.PI * R;
+const sw = size === 'sm' ? 10 : size === 'md' ? 9 : 8;
+const offset = C * (1 - clamped / 10);
+const foil = isFoil(score);
+const sheen = !foil && score >= 9.5;
+const color = scoreColor(score);
+const id = size === 'sm' ? '' : nextId('sr');
+const inner = (((46 - sw) / 46) * 100).toFixed(1);
+---
+<span class={`score s-${size}${foil ? ' is-foil' : ''}`} style={`--ring:${color};--inner:${inner}%`} role="img" aria-label={`Score ${score.toFixed(1)} out of 10`}>
+  {foil ? (
+    <span class="fring" aria-hidden="true">
+      <span class="fglow foil-bg"></span>
+      <span class="fband foil-bg"></span>
+    </span>
+  ) : (
+    <svg viewBox="-24 -24 148 148" aria-hidden="true" focusable="false">
+      {id && (
+        <defs>
+          <linearGradient id={`${id}t`} x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff" stop-opacity=".2" />
+            <stop offset="1" stop-color="#fff" stop-opacity=".04" />
+          </linearGradient>
+          <filter id={`${id}g`} x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+      )}
+      <circle class="track" cx="50" cy="50" r={R} stroke-width={sw} stroke={id ? `url(#${id}t)` : undefined} />
+      <g transform="rotate(-90 50 50)">
+        {id && <circle class="glow" cx="50" cy="50" r={R} stroke-width={sw + 2} stroke-dasharray={C.toFixed(2)} stroke-dashoffset={offset.toFixed(2)} filter={`url(#${id}g)`} />}
+        <circle class="arc" cx="50" cy="50" r={R} stroke-width={sw} stroke-dasharray={C.toFixed(2)} stroke-dashoffset={offset.toFixed(2)} />
+        {sheen && <circle class="sheen" cx="50" cy="50" r={R} stroke-width={sw * 0.45} stroke-dasharray={`${(C * 0.16).toFixed(1)} ${C.toFixed(1)}`} />}
+      </g>
+    </svg>
+  )}
+  <span class="num" aria-hidden="true">{score.toFixed(1)}</span>
+</span>
+
+<style>
+  .score { position: relative; display: inline-grid; place-items: center; flex: none; overflow: visible; container-type: inline-size; }
+  .s-sm { width: 2.6rem; height: 2.6rem; }
+  .s-md { width: 4.5rem; height: 4.5rem; }
+  .s-lg { width: clamp(7rem, 22vw, 9rem); height: clamp(7rem, 22vw, 9rem); }
+  .s-fluid { width: 100%; aspect-ratio: 1; }
+  /* The svg is 148% of the box and offset so the ring sits on the inner 100 units: the glow has room and is never clipped. */
+  svg { position: absolute; left: -24%; top: -24%; width: 148%; height: 148%; overflow: visible; pointer-events: none; }
+  circle { fill: none; stroke-linecap: round; }
+  .track { stroke: rgba(255,255,255,.12); }
+  .arc { stroke: var(--ring); }
+  .glow { stroke: var(--ring); opacity: .75; }
+  .sheen { stroke: #fff; opacity: 0; transform-origin: 50px 50px; transform: rotate(40deg); animation: sheen-in 1.6s .4s ease-out forwards; }
+  @keyframes sheen-in { to { opacity: .3; } }
+
+  .fring { position: absolute; inset: 0; pointer-events: none; }
+  .fband, .fglow { position: absolute; inset: 4%; border-radius: 50%; }
+  .fband { -webkit-mask: radial-gradient(farthest-side, transparent calc(var(--inner) - .1%), #000 var(--inner)); mask: radial-gradient(farthest-side, transparent calc(var(--inner) - .1%), #000 var(--inner)); }
+  .fglow { filter: blur(7px); opacity: .55; -webkit-mask: radial-gradient(farthest-side, transparent calc(var(--inner) - 6%), #000 calc(var(--inner) + 2%)); mask: radial-gradient(farthest-side, transparent calc(var(--inner) - 6%), #000 calc(var(--inner) + 2%)); }
+
+  .num { position: relative; font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: #fff; line-height: 1; }
+  .s-sm .num { font-size: .8rem; }
+  .s-md .num { font-size: 1.25rem; }
+  .s-lg .num { font-size: clamp(2.2rem, 8vw, 3rem); }
+  .s-fluid .num { font-size: 30cqw; }
+  .is-foil .num { background: linear-gradient(100deg, #FFD86B, #FF7DB4, #9BE8FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+</style>
