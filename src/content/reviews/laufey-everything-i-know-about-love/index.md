@@ -7,6 +7,8 @@ genre:
   - Vocal Jazz
   - Bossa Nova
 score: 8.5
+song: Above The Chinese Restaurant
+spotify: https://open.spotify.com/album/0Ydm84ftyiWRGOIFkdl30L?si=pKPMWAHMS0ShJtFZaBSXrw
 cover: ./cover.jpg
 reviewed: 2026-12-04
 draft: false
