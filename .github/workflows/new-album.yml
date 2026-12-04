@@ -1,0 +1,38 @@
+name: New album
+
+on:
+  workflow_dispatch:
+    inputs:
+      album:
+        description: 'Artist - Album'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Create draft review
+        env:
+          ALBUM: ${{ inputs.album }}
+          MB_CONTACT: https://github.com/${{ github.repository }}
+        run: node scripts/new-album.mjs "$ALBUM"
+
+      - name: Commit and push draft
+        env:
+          ALBUM: ${{ inputs.album }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add src/content/reviews
+          git commit -m "Add draft: $ALBUM"
+          git push

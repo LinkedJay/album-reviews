@@ -1,0 +1,105 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import { getPublished } from '../lib';
+
+const reviews = (await getPublished()).sort((a, b) => b.data.score! - a.data.score!);
+const genres = [...new Set(reviews.flatMap((r) => r.data.genre))].sort((a, b) => a.localeCompare(b));
+---
+<Base>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search artist or album" aria-label="Search" />
+    <select id="sort" aria-label="Sort">
+      <option value="score-desc">Score: high to low</option>
+      <option value="score-asc">Score: low to high</option>
+      <option value="reviewed">Newest reviewed</option>
+      <option value="year">Year (newest)</option>
+      <option value="artist">Artist A-Z</option>
+    </select>
+    <select id="genre" aria-label="Genre">
+      <option value="">All genres</option>
+      {genres.map((g) => <option value={g.toLowerCase()}>{g}</option>)}
+    </select>
+  </div>
+
+  <ul class="grid" id="grid">
+    {reviews.map((r) => (
+      <li
+        class="card"
+        data-artist={r.data.artist}
+        data-album={r.data.album}
+        data-year={r.data.year}
+        data-score={r.data.score}
+        data-reviewed={r.data.reviewed.getTime()}
+        data-genres={r.data.genre.join('|').toLowerCase()}
+      >
+        <a href={`/albums/${r.id}/`}>
+          {r.data.cover ? (
+            <Image src={r.data.cover} alt={`${r.data.album} cover`} width={400} height={400} class="cover" />
+          ) : (
+            <div class="cover placeholder" aria-hidden="true">{r.data.album.charAt(0)}</div>
+          )}
+          <div class="meta">
+            <span class="score">{r.data.score!.toFixed(1)}</span>
+            <strong class="album">{r.data.album}</strong>
+            <span class="artist">{r.data.artist}</span>
+            <span class="year">{r.data.year}</span>
+          </div>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <p id="empty" hidden>No albums match.</p>
+</Base>
+
+<style>
+  .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.5rem 0 1.5rem; }
+  .controls input, .controls select {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 0.55rem 0.75rem; font: inherit; font-size: 0.95rem;
+  }
+  .controls input { flex: 1 1 200px; }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative; transition: transform .15s; }
+  .card:hover { transform: translateY(-3px); }
+  .card a { display: block; color: inherit; text-decoration: none; }
+  .cover { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+  .placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #2a2d38, #15171d); color: var(--muted); font-size: 4rem; font-weight: 700; }
+  .meta { display: flex; flex-direction: column; padding: 0.7rem 0.85rem 0.9rem; gap: 0.1rem; }
+  .album { line-height: 1.25; }
+  .artist, .year { color: var(--muted); font-size: 0.9rem; }
+  .score { position: absolute; top: 0.5rem; right: 0.5rem; background: rgba(0,0,0,.75); color: var(--accent); font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.95rem; backdrop-filter: blur(4px); }
+  #empty { color: var(--muted); }
+</style>
+
+<script is:inline>
+  (function () {
+    var grid = document.getElementById('grid');
+    var cards = Array.prototype.slice.call(grid.children);
+    var q = document.getElementById('q');
+    var sort = document.getElementById('sort');
+    var genre = document.getElementById('genre');
+    var empty = document.getElementById('empty');
+    var cmp = {
+      'score-desc': function (a, b) { return b.dataset.score - a.dataset.score; },
+      'score-asc': function (a, b) { return a.dataset.score - b.dataset.score; },
+      reviewed: function (a, b) { return b.dataset.reviewed - a.dataset.reviewed; },
+      year: function (a, b) { return b.dataset.year - a.dataset.year; },
+      artist: function (a, b) { return a.dataset.artist.localeCompare(b.dataset.artist); }
+    };
+    function update() {
+      var term = q.value.trim().toLowerCase();
+      var g = genre.value;
+      var shown = 0;
+      cards.sort(cmp[sort.value]).forEach(function (c) {
+        grid.appendChild(c);
+        var text = (c.dataset.artist + ' ' + c.dataset.album).toLowerCase();
+        var ok = (!term || text.indexOf(term) > -1) && (!g || c.dataset.genres.split('|').indexOf(g) > -1);
+        c.hidden = !ok;
+        if (ok) shown++;
+      });
+      empty.hidden = shown > 0;
+    }
+    [q, sort, genre].forEach(function (el) { el.addEventListener('input', update); });
+  })();
+</script>

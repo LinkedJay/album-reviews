@@ -1,0 +1,53 @@
+---
+import { Image } from 'astro:assets';
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPublished } from '../../lib';
+
+export async function getStaticPaths() {
+  const reviews = await getPublished();
+  return reviews.map((entry) => ({ params: { id: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const d = entry.data;
+const date = d.reviewed.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+<Base title={`${d.artist} - ${d.album}`}>
+  <a href="/" class="back">&larr; All reviews</a>
+  <article>
+    <div class="top">
+      {d.cover ? (
+        <Image src={d.cover} alt={`${d.album} cover`} width={600} height={600} class="cover" />
+      ) : (
+        <div class="cover placeholder" aria-hidden="true">{d.album.charAt(0)}</div>
+      )}
+      <div class="info">
+        <h1>{d.album}</h1>
+        <p class="artist">{d.artist} &middot; {d.year}</p>
+        <p class="genres">{d.genre.map((g) => <span>{g}</span>)}</p>
+        <p class="score"><span>{d.score!.toFixed(1)}</span><small>/10</small></p>
+        <p class="date">Reviewed <time datetime={d.reviewed.toISOString().slice(0, 10)}>{date}</time></p>
+      </div>
+    </div>
+    <div class="body"><Content /></div>
+  </article>
+</Base>
+
+<style>
+  .back { display: inline-block; margin: 0.5rem 0 1.5rem; font-size: 0.95rem; }
+  .top { display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: 2rem; align-items: end; }
+  .cover { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
+  .placeholder { display: grid; place-items: center; background: linear-gradient(135deg, #2a2d38, #15171d); color: var(--muted); font-size: 6rem; font-weight: 700; }
+  h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.8rem); }
+  .artist { margin: 0.25rem 0 0.75rem; color: var(--muted); font-size: 1.15rem; }
+  .genres { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+  .genres span { border: 1px solid var(--border); border-radius: 999px; padding: 0.1rem 0.7rem; font-size: 0.85rem; color: var(--muted); }
+  .score { margin: 0; line-height: 1; }
+  .score span { font-size: clamp(3.5rem, 12vw, 5.5rem); font-weight: 800; color: var(--accent); letter-spacing: -0.03em; }
+  .score small { font-size: 1.4rem; color: var(--muted); margin-left: 0.2rem; }
+  .date { color: var(--muted); font-size: 0.9rem; margin: 0.75rem 0 0; }
+  .body { max-width: 65ch; margin-top: 2.5rem; font-size: 1.05rem; }
+  @media (max-width: 640px) { .top { grid-template-columns: 1fr; } .cover { max-width: 320px; } }
+</style>

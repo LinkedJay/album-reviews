@@ -1,0 +1,48 @@
+---
+import { SITE } from '../site.config';
+interface Props { title?: string; description?: string }
+const { title, description = SITE.description } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <title>{fullTitle}</title>
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="brand">{SITE.title}</a>
+      <a href="/rss.xml" class="rss">RSS</a>
+    </header>
+    <main><slot /></main>
+    <footer class="site-footer">&copy; {new Date().getFullYear()} {SITE.author}</footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --bg: #0e0f12; --surface: #17191f; --border: #262a33;
+    --text: #e8e9ed; --muted: #9096a3; --accent: #7cc4ff;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    font: 17px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .site-header, main, .site-footer { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 1.25rem; }
+  .site-header { display: flex; justify-content: space-between; align-items: baseline; padding-top: 1.5rem; padding-bottom: 1rem; }
+  .brand { color: var(--text); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.01em; }
+  .rss { color: var(--muted); font-size: 0.85rem; }
+  main { flex: 1; padding-top: 1rem; padding-bottom: 3rem; }
+  .site-footer { color: var(--muted); font-size: 0.85rem; padding-top: 1.5rem; padding-bottom: 2rem; border-top: 1px solid var(--border); }
+  h1, h2 { line-height: 1.2; letter-spacing: -0.02em; }
+</style>

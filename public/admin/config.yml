@@ -1,0 +1,28 @@
+backend:
+  name: github
+  repo: YOUR_GITHUB_USERNAME/album-reviews
+  branch: main
+
+media_folder: src/assets
+
+collections:
+  - name: reviews
+    label: Reviews
+    folder: src/content/reviews
+    path: '{{slug}}/index'
+    media_folder: ''
+    public_folder: ''
+    create: true
+    slug: '{{artist}}-{{album}}'
+    sortable_fields: [reviewed, score, artist]
+    fields:
+      - { name: artist, label: Artist, widget: string }
+      - { name: album, label: Album, widget: string }
+      - { name: year, label: Year, widget: number, value_type: int }
+      - { name: genre, label: Genre, widget: list }
+      - { name: score, label: Score, widget: number, value_type: float, min: 0, max: 10, required: false }
+      - { name: cover, label: Cover, widget: image, required: false }
+      - { name: reviewed, label: Reviewed, widget: datetime, format: YYYY-MM-DD, date_format: YYYY-MM-DD, time_format: false }
+      - { name: draft, label: Draft, widget: boolean, default: false }
+      - { name: mbid, label: MusicBrainz ID, widget: string, required: false }
+      - { name: body, label: Review, widget: markdown }
