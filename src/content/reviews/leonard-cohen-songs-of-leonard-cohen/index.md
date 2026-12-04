@@ -11,7 +11,7 @@ song: So Long, Marianne
 spotify: https://open.spotify.com/track/0a9LL4ETCcFGsrrfI1oOm5?si=f31cbb80f25b4bf4
 cover: ./cover.jpg
 reviewed: 2026-12-04
-draft: true
+draft: false
 mbid: 34291a49-8df9-304e-bd39-16b11d829d5f
 ---
 
