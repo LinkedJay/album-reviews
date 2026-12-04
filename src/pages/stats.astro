@@ -141,7 +141,7 @@ const W = 600, H = 220, padB = 28, padT = 22, bw = W / 10;
   .axis { font: 700 14px var(--display); }
   .note { color: var(--muted); font-size: .85rem; margin: .8rem 0 0; max-width: 60ch; }
   .cols { display: grid; gap: 0 3.5rem; grid-template-columns: 1fr; }
-  @media (min-width: 900px) { .cols { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 900px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
   .bars li { display: grid; grid-template-columns: minmax(5.5rem, 8.5rem) 1fr auto; align-items: center; gap: .8rem; }
   .lbl { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -149,13 +149,13 @@ const W = 600, H = 220, padB = 28, padT = 22, bw = W / 10;
   .fill { display: block; height: 100%; border-radius: 99px; background: var(--c); min-width: 6px; }
   .val { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 5.5rem; text-align: right; }
   .val small { color: var(--muted); font-weight: 400; font-size: .75rem; }
-  .ext { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  .ext { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 800px) { .ext { grid-template-columns: 1fr 1fr; } }
-  .ext-card { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.4rem .8rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface)); transition: border-color .15s; }
+  .ext-card { min-width: 0; display: flex; align-items: center; gap: 1rem; padding: .8rem 1.4rem .8rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface)); transition: border-color .15s; }
   .ext-card:hover { border-color: var(--accent); }
   .ext-cover { flex: none; width: 5.2rem; border-radius: 6px; overflow: hidden; }
   .ext-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
   .ext-txt small { color: var(--muted); font-size: .8rem; }
-  .ext-txt strong { font-family: var(--display); font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ext-txt strong { font-family: var(--display); font-size: 1.1rem; overflow-wrap: anywhere; }
   .ext-txt span { color: var(--muted); font-size: .9rem; }
 </style>

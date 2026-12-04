@@ -1,4 +1,4 @@
-import { isOn, toggle, setCrackle } from './sound';
+import { isOn, toggle } from './sound';
 
 function syncToggle() {
   const b = document.querySelector<HTMLButtonElement>('[data-sound-toggle]');
@@ -22,6 +22,4 @@ document.addEventListener('click', (e) => {
 document.addEventListener('sound:change', syncToggle);
 document.addEventListener('astro:page-load', () => {
   syncToggle();
-  setCrackle(!!document.querySelector('[data-vinyl]'));
 });
-document.addEventListener('astro:before-swap', () => setCrackle(false));

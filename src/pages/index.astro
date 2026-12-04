@@ -232,7 +232,7 @@ const crateJson = JSON.stringify(crateData).replace(/</g, '\\u003c');
   .latest, .all { margin-top: 1.5rem; }
   h2 { margin: 0 0 1rem; font-size: 1.35rem; }
   .n { margin-left: .4rem; color: var(--muted); font-weight: 500; font-size: 1rem; }
-  .latest-row { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, calc((100% - 4 * clamp(.7rem, 1.6vw, 1.25rem)) / 5)); gap: clamp(.7rem, 1.6vw, 1.25rem); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .6rem; }
+  .latest-row { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, calc((100% - 4 * clamp(.7rem, 1.6vw, 1.25rem)) / 5)); gap: clamp(.7rem, 1.6vw, 1.25rem); overflow-x: auto; scroll-snap-type: x proximity; padding: 14px 16px 46px; margin: -14px -16px -40px; scroll-padding-inline: 16px; }
   @media (max-width: 640px) { .latest-row { grid-auto-columns: 42vw; } }
   .latest-row .card { scroll-snap-align: start; }
   .all { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }

@@ -16,7 +16,7 @@ function ensure(): boolean {
   if (!AC) return false;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.9;
+  master.gain.value = 0.35; // overall volume: raise/lower this one number
   master.connect(ctx.destination);
   return true;
 }

@@ -18,7 +18,6 @@ const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
     <title>{fullTitle}</title>
     <ClientRouter />
     <noscript><style>.sound, [data-js-only] { display: none !important; }</style></noscript>
-    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
@@ -30,7 +29,6 @@ const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
       <nav class="nav" aria-label="Main">
         <a href="/" aria-current={Astro.url.pathname === '/' ? 'page' : undefined}>Home</a>
         <a href="/stats/" aria-current={Astro.url.pathname.startsWith('/stats') ? 'page' : undefined}>Stats</a>
-        <a href="/rss.xml">RSS</a>
         <button type="button" class="sound" data-sound-toggle aria-pressed="false" aria-label="Sound effects" title="Sound off">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
@@ -44,7 +42,6 @@ const fullTitle = title ? `${title} | ${SITE.title}` : SITE.title;
     <main id="main"><slot /></main>
     <footer class="site-footer">
       <span>{SITE.title} by {SITE.author}</span>
-      <a href="/rss.xml">RSS feed</a>
     </footer>
   </body>
 </html>
