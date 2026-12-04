@@ -7,6 +7,8 @@ genre:
   - Hardcore Hip Hop
   - Horrorcore
 score: 9.5
+song: As The World Turns
+spotify: https://open.spotify.com/album/0vE6mttRTBXRe9rKghyr1l?si=nqpE4TXOQp-JSeUnj2IO6g
 cover: ./cover.jpg
 reviewed: 2026-12-04
 draft: false
