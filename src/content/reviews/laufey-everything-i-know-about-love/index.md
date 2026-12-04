@@ -8,7 +8,7 @@ genre:
   - Bossa Nova
 score: 8.5
 song: Above The Chinese Restaurant
-spotify: https://open.spotify.com/album/0Ydm84ftyiWRGOIFkdl30L?si=pKPMWAHMS0ShJtFZaBSXrw
+spotify: https://open.spotify.com/track/4bQaYjJTtUC1tNlZGDwENU?si=070945a99c7e467b
 cover: ./cover.jpg
 reviewed: 2026-12-04
 draft: false
